@@ -28,7 +28,7 @@ def test_config_precedence(tmp_path, monkeypatch):
 
 def test_example_config_parses():
     import tomllib
-    assert tomllib.loads(config.EXAMPLE)["provider"] == "ollama"
+    assert "provider" not in tomllib.loads(config.EXAMPLE)  # the default is chosen at run time (open app, else ollama)
 
 
 def test_prices():
@@ -83,7 +83,39 @@ def test_announced_step_detection():
     from rooks_code.agent import announces_step
     assert announces_step("Great. First, I'll run the tests using `python3 test_calc.py`.")
     assert announces_step("Let's execute the command:")
+    assert announces_step("Now, read the file.\n\nThis will read the `mathutil.py` file.")
     assert not announces_step("Fixed add(): it subtracted. The test now passes.")
     assert not announces_step("Shall I run the tests?")
     assert announces_step("Next, I'll **search** in `test_calc.py`:\n\n1. **Search in `test_calc.py`** for failed tests:")
     assert not announces_step("Here is a summary: 1. Listed files. I'll be here if you need more. Let me know!")
+
+
+def test_text_tool_calls_several_objects_in_one_fence():
+    from rooks_code import providers
+
+    text = ('Step 4\n```json\n{"name": "edit_file", "arguments": {"path": "a.py", "old_text": "x", "new_text": "y"}}\n'
+            '{"name": "edit_file", "arguments": {"path": "a.py", "old_text": "p", "new_text": "q"}}\n```\nthen check')
+    calls, rest = providers.parse_text_tool_calls(text, {"edit_file", "run_command"})
+    assert [c.arguments["new_text"] for c in calls] == ["y", "q"]
+    assert "edit_file" not in rest
+
+
+def test_text_tool_calls_repeated_by_the_model_run_once():
+    from rooks_code import providers
+
+    one = '```json\n{"name": "run_command", "arguments": {"command": "python3 t.py"}}\n```\n'
+    calls, _ = providers.parse_text_tool_calls("Run it.\n" + one * 20, {"run_command"})
+    assert len(calls) == 1
+
+
+def test_rooks_desk_is_added_as_an_untrusted_mcp_server_when_installed(tmp_path, monkeypatch):
+    monkeypatch.delenv("ROOKS_DESK_MCP", raising=False)
+    monkeypatch.setattr(config.shutil, "which", lambda name: "/opt/bin/rooks-desk" if name == "rooks-desk" else None)
+    s = config.resolve({"provider": "ollama"}, tmp_path, {})
+    assert s.mcp_servers["desk"] == {"command": "/opt/bin/rooks-desk", "args": ["mcp"], "trusted": False}
+    assert "desk" not in config.resolve({"provider": "ollama"}, tmp_path, {"mcp": {"desk": False}}).mcp_servers
+    monkeypatch.setenv("ROOKS_DESK_MCP", "0")
+    assert "desk" not in config.resolve({"provider": "ollama"}, tmp_path, {}).mcp_servers
+    monkeypatch.setattr(config.shutil, "which", lambda name: None)
+    monkeypatch.delenv("ROOKS_DESK_MCP")
+    assert "desk" not in config.resolve({"provider": "ollama"}, tmp_path, {}).mcp_servers
