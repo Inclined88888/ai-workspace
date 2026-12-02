@@ -187,6 +187,22 @@ sign in, and hand it coding jobs from the app's **Coding agent** page or with `r
 each edit and command, and see the diff. The app never sees your sign-in. Codex with a ChatGPT plan works the same way.
 Details and Anthropic's terms: [docs/CLAUDE-CODE.md](docs/CLAUDE-CODE.md).
 
+## Terminal coding agent (Rooks Code)
+
+`rooks` is a coding agent for your terminal, like Claude Code or Codex CLI, that works with any model: OpenAI, Anthropic,
+OpenRouter, any OpenAI-compatible server, or local Ollama and LM Studio with no internet at all. It reads and searches
+code, edits with diffs, runs your tests and loops until done. Every edit and command is approved first (or trusted per
+folder), `--dry-run` changes nothing, `/undo` reverts the last prompt's edits, a per-session token and dollar cap is
+enforced, and every action is written to a receipt you can import into Workbench's run log. It needs neither Workbench
+nor Docker.
+
+```sh
+uv tool install "git+https://github.com/Inclined88888/ai-workspace#subdirectory=rooks-code"
+cd your-project && rooks -P ollama -m qwen2.5:7b
+```
+
+Install on macOS, Windows and Linux, configuration, MCP servers and limits: [rooks-code/README.md](rooks-code/README.md).
+
 ## Add-ons in detail
 
 The sections below only matter if you turned the add-on on.
